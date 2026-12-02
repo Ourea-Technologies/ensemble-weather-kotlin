@@ -8,15 +8,28 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 
-/** Keeps the README honest: its quickstart is examples/Quickstart.kt, byte for byte, and its snippets compile. */
+/**
+ * Keeps the README honest: its quickstart is examples/PointForecast.kt (less its licence and package lines),
+ * then examples/Quickstart.kt, byte for byte, and its snippets compile.
+ */
 class ReadmeTest {
     private val repo = File(System.getProperty("ourea.repoDir") ?: ".")
     private val readme = File(repo, "README.md").readText()
 
     @Test
-    fun `the README quickstart is examples-Quickstart_kt`() {
-        val block = readme.substringAfter("## Quickstart").substringAfter("```kotlin\n").substringBefore("```")
-        assertEquals(File(repo, "examples/Quickstart.kt").readText(), block)
+    fun `the README quickstart is examples-PointForecast_kt then examples-Quickstart_kt`() {
+        val blocks =
+            Regex("```kotlin\n([\\s\\S]*?)```")
+                .findAll(readme.substringAfter("## Quickstart"))
+                .map { it.groupValues[1] }
+                .toList()
+        val pointForecast =
+            File(repo, "examples/PointForecast.kt")
+                .readLines()
+                .filterNot { it.startsWith("// SPDX-License-Identifier:") || it.startsWith("package ") }
+                .joinToString("\n", postfix = "\n")
+        assertEquals(pointForecast, blocks[0])
+        assertEquals(File(repo, "examples/Quickstart.kt").readText(), blocks[1])
     }
 
     @Test

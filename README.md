@@ -26,8 +26,60 @@ dependencies {
 
 ## Quickstart
 
-No signup and no API key. This is [`examples/Quickstart.kt`](examples/Quickstart.kt),
-which CI runs on every change:
+A forecast at any coordinates in the forecast domain (CONUS), with a free API
+key. Create an account at https://oureawx.com/register, then make a key at
+https://oureawx.com/account, and set it:
+
+```sh
+export OUREA_API_KEY=ow_...
+```
+
+This is [`examples/PointForecast.kt`](examples/PointForecast.kt), which CI runs
+on every change:
+
+```kotlin
+// A forecast at coordinates with an elevation: the top of Mt. Hood's Palmer
+// snowfield, which no named location covers, with a free API key. Make one at
+// https://oureawx.com/account and set OUREA_API_KEY; without one this says so.
+
+import com.oureawx.ensembleweather.kotlin.Client
+import com.oureawx.ensembleweather.kotlin.lengthLabel
+import com.oureawx.ensembleweather.kotlin.temperatureLabel
+
+suspend fun main() {
+    val key = System.getenv("OUREA_API_KEY") // free API key, 1,000 coordinate forecasts a month
+    if (key.isNullOrBlank()) {
+        println("PointForecast: set OUREA_API_KEY to your free API key to run this example.")
+        return
+    }
+    val ourea = Client { apiKey = key }
+    val forecast = ourea.getPointForecast(lat = 45.3735, lon = -121.6959, elevationM = 2600.0) { maxHours = 48 }
+
+    val point = forecast.point
+    if (point != null) {
+        println(
+            "Forecast at ${point.lat}, ${point.lon} (${point.elevation} ${forecast.units.lengthLabel}, from ${point.elevationSource})",
+        )
+    }
+    for (hour in forecast.series.timeseries
+        .orEmpty()
+        .take(6)) {
+        val t = hour.ensemble.temperature
+        println("  ${hour.validTime}  median ${t.median} ${forecast.units.temperatureLabel}, ${hour.conditionText}")
+    }
+}
+```
+
+A free key gets **1,000 forecasts by coordinates per UTC calendar month**.
+Past that, the call throws `RateLimitException` with `code ==
+"MONTHLY_QUOTA_EXCEEDED"` (a 429) until 00:00 UTC on the 1st; its `retryAfter`
+is the time until then. A Pro key is unmetered.
+
+### No key: named locations
+
+No signup and no key: forecasts for named locations (ski areas, passes, towns)
+are open to anonymous calls. This is
+[`examples/Quickstart.kt`](examples/Quickstart.kt):
 
 ```kotlin
 // Quickstart: an anonymous forecast for Mt. Hood Meadows, Oregon (no API key).
@@ -81,15 +133,21 @@ val ourea = Client { apiKey = "ow_..." } // or: OUREA_API_KEY=ow_... in the envi
 |                                                      | Anonymous                  | Free key                   | Pro key                                                               |
 | ---------------------------------------------------- | -------------------------- | -------------------------- | --------------------------------------------------------------------- |
 | Named-location forecasts, current conditions, alerts | 10-day horizon, latest run | 10-day horizon, latest run | 15-day horizon, past runs, per-model breakdowns, all member variables |
-| Forecasts at any coordinates (`getPointForecast`)    | no                         | no                         | yes                                                                   |
+| Forecasts at any coordinates (`getPointForecast`)    | no                         | 1,000 a month              | yes, unmetered                                                        |
+| Current conditions and alerts at coordinates         | no                         | no                         | yes                                                                   |
 | Search and catalog                                   | yes                        | yes                        | yes, larger list budgets                                              |
 
+A free key's 1,000 forecasts by coordinates are per UTC calendar month and
+shared by the account's keys; past them the API answers
+`429 MONTHLY_QUOTA_EXCEEDED` until the month turns. A key on a Plus or Founder
+account is a free key for this allowance. Get a key: create an account at
+https://oureawx.com/register, then make a key at https://oureawx.com/account.
 See [pricing](https://oureawx.com/pricing). Search, catalog details and
 attribution are always sent **without** the key, even when you have one, so every
 caller shares one edge-cache entry; catalog list pages and forecasts are sent
 with it. Set `sendKeyOnOpenRoutes = true` to attribute every request to your key.
 The key is never logged, never in an error or `toString`, and never sent to
-another host on a redirect. In an app, keep a Pro key on your server.
+another host on a redirect. In an app, keep your key on your server.
 
 ## Probabilities, not single numbers
 
@@ -135,13 +193,13 @@ than `from`), not quantiles. More at
 
 | Example                                                   | Shows                                                                   |
 | --------------------------------------------------------- | ----------------------------------------------------------------------- |
-| [`Quickstart.kt`](examples/Quickstart.kt)                 | the program above, anonymous                                            |
-| [`PointForecast.kt`](examples/PointForecast.kt)           | a forecast at coordinates with elevation (Pro key from `OUREA_API_KEY`) |
+| [`PointForecast.kt`](examples/PointForecast.kt)           | the quickstart above: a forecast at coordinates with elevation (free key from `OUREA_API_KEY`) |
+| [`Quickstart.kt`](examples/Quickstart.kt)                 | a named location, anonymous (no key)                                    |
 | [`ChanceOfSnow.kt`](examples/ChanceOfSnow.kt)             | several `chance` terms in one call, with their windows and member counts |
 | [`StormTotal.kt`](examples/StormTotal.kt)                 | `total` window distributions for precipitation and snowfall             |
 | [`SearchAndCatalog.kt`](examples/SearchAndCatalog.kt)     | search, then page through the catalog as a `Flow`                       |
 | [`CurrentAndAlerts.kt`](examples/CurrentAndAlerts.kt)     | current conditions and active alerts for a location                     |
-| [`ErrorHandling.kt`](examples/ErrorHandling.kt)           | catching an out-of-coverage error by its type; reading rate-limit state |
+| [`ErrorHandling.kt`](examples/ErrorHandling.kt)           | `PRO_REQUIRED` on a Pro-only option (`models = true`), recognising `MONTHLY_QUOTA_EXCEEDED`, an out-of-coverage error; reading rate-limit state |
 | [`Units.kt`](examples/Units.kt)                           | the same forecast in metric and imperial                                |
 | [`SnowReport.kt`](examples/SnowReport.kt)                 | `explore` rankings, the season to date and the snowpack forecast        |
 
@@ -224,8 +282,8 @@ Every error is an `OureaException`, a sealed hierarchy you can catch by
 type or `when` over. HTTP errors are `ApiException`s carrying `status`, `code`
 (verbatim, even when new), `message`, `requestId`, `rateLimit`, `docUrl` (the
 code's entry on the docs errors page) and, on a 400 about one parameter, `param`;
-a `PRO_REQUIRED` from a coordinate route may name a `nearestLocation` that
-answers without a key:
+the `PRO_REQUIRED` an anonymous coordinate request gets may name a
+`nearestLocation` that answers without a key:
 
 | Type                        | When                                                                 |
 | --------------------------- | -------------------------------------------------------------------- |
@@ -234,7 +292,7 @@ answers without a key:
 | `NotFoundException`         | no such location or route (404, 410)                                 |
 | `InvalidRequestException`   | the server rejected a parameter (400)                                |
 | `OutsideCoverageException`  | `OUTSIDE_COVERAGE` (404): the point is outside the domain            |
-| `RateLimitException`        | over a budget (429); `retryAfter` says how long to wait              |
+| `RateLimitException`        | over a budget (429), including `MONTHLY_QUOTA_EXCEEDED`; `retryAfter` says how long to wait |
 | `UnavailableException`      | the server could not answer (5xx)                                    |
 | `ConnectionException`       | no response: DNS, TLS, reset, or the 30 s per-attempt timeout        |
 | `ResponseFormatException`   | a 2xx body the SDK cannot read, or an answer missing a term you asked |
@@ -250,7 +308,8 @@ try {
 
 Connection errors (except TLS verification failures), 429, 502, 503 and 504 are
 retried up to `maxRetries` (default 2) times, waiting exactly `Retry-After` (sent
-on 429, 503 and 504) when the server sends one of 60 s or less (more than that is thrown at once), else
+on 429, 503 and 504) when the server sends one of 60 s or less (more than that is thrown at once, so a
+`MONTHLY_QUOTA_EXCEEDED`, whose `Retry-After` runs to the end of the month, is not waited out), else
 full-jitter backoff from 0.5 s up to 8 s. Nothing else is retried. Cancelling the
 calling coroutine cancels the request and any wait.
 

@@ -67,8 +67,9 @@ public class AuthenticationException internal constructor(
 ) : ApiException(status, code, message, requestId, rateLimit, docUrl, param)
 
 /**
- * Your plan does not allow this request (`PRO_REQUIRED` or `PLUS_REQUIRED`, 403). From a coordinate route
- * it may name the [nearestLocation] whose forecast answers without a key.
+ * Your plan does not allow this request (`PRO_REQUIRED` or `PLUS_REQUIRED`, 403), such as a forecast at
+ * coordinates without a key, or per-model breakdowns without a Pro key. From a coordinate route it may
+ * name the [nearestLocation] whose forecast answers without a key.
  */
 public class PermissionException internal constructor(
     status: Int,
@@ -126,8 +127,9 @@ public class OutsideCoverageException internal constructor(
 ) : ApiException(status, code, message, requestId, rateLimit, docUrl, param)
 
 /**
- * Over a rate-limit budget (`TOO_MANY_REQUESTS`, 429). Thrown once retries are spent,
- * or at once when the server asks for a wait over 60 s.
+ * Over a rate-limit budget (`TOO_MANY_REQUESTS`, or `MONTHLY_QUOTA_EXCEEDED` when a Free
+ * key has used its month of coordinate forecasts; 429). Thrown once retries are spent, or
+ * at once when the server asks for a wait over 60 s, as a monthly quota does.
  */
 public class RateLimitException internal constructor(
     status: Int,

@@ -95,6 +95,15 @@ spec at 256cd770, byte for byte), and passes all 58 shared vectors.
   literal commas (BEHAVIOR.md 3.1 rule 5); `capability` is one comma list, not
   a repeated parameter. A two-letter `state` is lowercased on search and
   explore too.
+- Docs and examples follow the API's free coordinate allowance (KAN-3847): a
+  free API key gets 1,000 forecasts by coordinates per UTC calendar month,
+  then `429 MONTHLY_QUOTA_EXCEEDED`. The README quickstart now leads with
+  `examples/PointForecast.kt`, a coordinate forecast with a free key from
+  `OUREA_API_KEY`, and keeps the anonymous named-location quickstart as the
+  no-signup path. `examples/ErrorHandling.kt` shows `PRO_REQUIRED` on a
+  Pro-only option (`models = true`) and recognises `MONTHLY_QUOTA_EXCEEDED` by
+  `RateLimitException.code`; the mock API refuses anonymous `models=true`.
+  The `getPointForecast` KDoc no longer says it is Pro.
 - The coordinate methods follow the operation ids: `getCurrentAt` is
   `getPointCurrent`, `getAlertsAt` is `getPointAlerts` and `getNearbyAt` is
   `getPointNearby`, beside `getPointForecast`. There are no aliases.

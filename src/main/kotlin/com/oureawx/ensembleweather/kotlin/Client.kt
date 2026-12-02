@@ -128,8 +128,13 @@ public class Client private constructor(
     }
 
     /**
-     * The forecast at a point, with an optional elevation in metres (Pro). Coordinates are
+     * The forecast at a point, with an optional elevation in metres. Coordinates are
      * sent exactly as given; the server quantizes them to 0.01°.
+     *
+     * Needs an API key: a Free key gets 1,000 of these per UTC calendar month, then a
+     * [RateLimitException] with code `MONTHLY_QUOTA_EXCEEDED` until the month turns
+     * ([RateLimitException.retryAfter] is the time until then); a Pro key is unmetered.
+     * With no key the API answers `PRO_REQUIRED`, a [PermissionException].
      */
     public suspend fun getPointForecast(
         lat: Double,
