@@ -20,6 +20,8 @@ import java.net.URLDecoder
 /**
  * A stand-in for the Ourea API on 127.0.0.1, built on the JDK's HTTP server and the
  * shared vector bodies. Its probabilities and totals are canned numbers, not forecasts.
+ * Like the API, it refuses keyless coordinate calls, and a keyless forecast that asks
+ * for per-model breakdowns (`models=true`), with 403 `PRO_REQUIRED`.
  */
 class MockServer(
     private val bodies: File,
@@ -90,7 +92,11 @@ class MockServer(
             }
 
             segments.size == 3 && segments[0] == "locations" -> {
-                200 to forecast(units, query, null)
+                if (!keyed && query["models"]?.firstOrNull() == "true") {
+                    403 to error("PRO_REQUIRED", "`models` requires a Pro subscription.")
+                } else {
+                    200 to forecast(units, query, null)
+                }
             }
 
             segments.size == 4 && segments[0] == "locations" && segments[3] == "current" -> {

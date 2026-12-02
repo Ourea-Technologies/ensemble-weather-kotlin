@@ -9,6 +9,16 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 buildscript {
     // The plugin classpath is locked too (buildscript-gradle.lockfile).
     dependencyLocking { lockAllConfigurations() }
+    // Patched versions of what the plugins bring in (see the matching block below the plugins).
+    configurations.classpath {
+        resolutionStrategy.eachDependency {
+            val jackson = requested.group.startsWith("com.fasterxml.jackson") && requested.name != "jackson-annotations"
+            // GHSA-7hhh-6rmp-j9qf, GHSA-p6pp-m3f8-5c89, GHSA-cxp5-3px4-pw24, GHSA-wv8q-qhhj-9h54
+            if (jackson) useVersion("2.22.3")
+            // GHSA-27j2-h3m2-8237
+            if (requested.group == "org.freemarker") useVersion("2.3.35")
+        }
+    }
 }
 
 plugins {
@@ -29,6 +39,24 @@ version = providers.gradleProperty("sdkVersion").get()
 // Every configuration resolves from gradle.lockfile; `./gradlew resolveAndLockAll --write-locks` refreshes it.
 dependencyLocking {
     lockAllConfigurations()
+}
+
+// Build tooling only, never the library's runtime classpath: lift transitive dependencies that the
+// OSV audit flags to their patched versions. Logback comes in through ktlint 1.8.0 (the newest),
+// Bouncy Castle through the Kotlin Gradle plugin, and Jackson through Dokka 2.3.0 (the newest).
+// Drop each line once its tool ships the fix itself.
+allprojects {
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            val jackson = requested.group.startsWith("com.fasterxml.jackson") && requested.name != "jackson-annotations"
+            // GHSA-jhq6-gfmj-v8fx, GHSA-p47f-322f-whfh, GHSA-qqpg-mvqg-649v (fixed in 1.5.34)
+            if (requested.group == "ch.qos.logback") useVersion("1.5.38")
+            // GHSA-9pwp-9qqc-pr26, GHSA-qp49-qgx5-5m26 (fixed in 1.85)
+            if (requested.group == "org.bouncycastle") useVersion("1.87")
+            // GHSA-7hhh-6rmp-j9qf, GHSA-p6pp-m3f8-5c89, GHSA-cxp5-3px4-pw24, GHSA-wv8q-qhhj-9h54
+            if (jackson) useVersion("2.22.3")
+        }
+    }
 }
 
 tasks.register("resolveAndLockAll") {
