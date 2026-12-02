@@ -7,7 +7,7 @@ import kotlin.system.exitProcess
 
 /**
  * Runs every program in examples/ as a user would (its own JVM, the built library on
- * the classpath) against the mock API, never the real one. The Pro-only example runs
+ * the classpath) against the mock API, never the real one. The keyed example runs
  * twice: without a key (it must say so and exit 0) and with a mock key.
  */
 fun main() {
@@ -27,7 +27,7 @@ fun main() {
                     Triple(
                         it.first,
                         it.second,
-                        "ow_mock_pro_key",
+                        "ow_mock_free_key",
                     )
                 }
         var failed = 0
