@@ -24,7 +24,7 @@ jobs:
           scan-args: |-
             --lockfile=gradle.lockfile
             --lockfile=buildscript-gradle.lockfile
-            --lockfile=settings-gradle.lockfile
+            --lockfile=gradle.lockfile:settings-gradle.lockfile
             --lockfile=gradle/examples/gradle.lockfile
             --lockfile=mock-server/gradle.lockfile
 
