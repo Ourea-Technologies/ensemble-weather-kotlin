@@ -12,6 +12,15 @@ Moves to the v1 contract live on api.oureawx.com (ensemble-weather-spec
 
 ### Changed
 
+- Docs and examples follow the API's Free coordinate allowance (KAN-3847): a
+  Free API key gets 1,000 forecasts by coordinates per UTC calendar month,
+  then `429 MONTHLY_QUOTA_EXCEEDED`. The README quickstart now leads with
+  `examples/PointForecast.kt`, a coordinate forecast with a free key from
+  `OUREA_API_KEY`, and keeps the anonymous named-location quickstart as the
+  no-signup path. `examples/ErrorHandling.kt` shows `PRO_REQUIRED` on a
+  Pro-only option (`models = true`) and recognises `MONTHLY_QUOTA_EXCEEDED` by
+  `RateLimitException.code`; the mock API refuses anonymous `models=true`.
+  The `getPointForecast` KDoc no longer says it is Pro. No code change.
 - The coordinate methods follow the operation ids: `getCurrentAt` is
   `getPointCurrent`, `getAlertsAt` is `getPointAlerts` and `getNearbyAt` is
   `getPointNearby`, beside `getPointForecast`. There are no aliases.
